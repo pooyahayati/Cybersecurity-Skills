@@ -15,6 +15,12 @@ def name(value):
     return '"' + value + '"'
 
 
+def stored_columns(connection, table, columns):
+    """Validate the projection before SQLite can interpret a missing name as a literal."""
+    known = {r[1] for r in connection.execute("PRAGMA main.table_xinfo(" + name(table) + ")") if r[6] == 0}
+    require(set(columns) <= known, "ordinary stored columns required")
+
+
 def oracle_contract(rows):
     require(isinstance(rows, list) and 1 <= len(rows) <= 8, "bounded table oracles required")
     tables = set()
@@ -79,8 +85,7 @@ def inspect(database, oracles):
         for row in oracles:
             definition = connection.execute("SELECT type,sql FROM sqlite_schema WHERE name=?", (row["table"],)).fetchone()
             require(definition and definition[0] == "table" and definition[1].lstrip().upper().startswith("CREATE TABLE"), "only real ordinary tables are supported")
-            columns = {r[1] for r in connection.execute("PRAGMA table_xinfo(" + name(row["table"]) + ")") if r[6] == 0}
-            require(set(row["columns"]) <= columns, "ordinary stored columns required")
+            stored_columns(connection, row["table"], row["columns"])
             values = connection.execute("SELECT " + ",".join(name(c) for c in row["columns"]) + " FROM " + name(row["table"]) + " LIMIT 10001").fetchall()
             require(len(values) <= 10000, "row limit exceeded")
             encoded = sorted([list(map(cell, r)) for r in values], key=canonical)

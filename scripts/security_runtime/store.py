@@ -87,6 +87,9 @@ class Transaction:
             "SELECT revision,payload,mac FROM records WHERE kind=? AND id=?", (kind, key)).fetchone()
         if row is None:
             return default
+        return self._verified(kind, key, row)
+
+    def _verified(self, kind, key, row):
         revision, encoded, signature = row
         require(type(revision) is int and revision > 0 and isinstance(signature, str),
                 "invalid control record")
@@ -94,6 +97,27 @@ class Transaction:
         require(hmac.compare_digest(self.store.sign(kind, key, revision, data), signature),
                 "control record authentication failed")
         return data
+
+    def scoped(self, kind, assessment, owner=None):
+        """Stream authenticated rows. Only selected evidence spends the report quota."""
+        count = 0
+        cursor = self.connection.execute(
+            "SELECT id,revision,payload,mac FROM records WHERE kind=? ORDER BY id", (kind,))
+        for key, revision, payload, mac in cursor:
+            data = self._verified(kind, key, (revision, payload, mac))
+            if (owner(data) if owner else data["assessment"]) != assessment:
+                continue
+            count += 1
+            require(count <= 4096, "assessment record count exceeds its limit")
+            yield key, data
+
+    def scoped_operations(self, prefix, assessment):
+        """Resolve legacy and current operation ownership through the signed authority."""
+        def owner(operation):
+            auth = self.get(prefix + "-authority", operation["authorization"])
+            require(auth is not None, "operation authority missing")
+            return auth["assessment"]
+        return self.scoped(prefix + "-operation", assessment, owner)
 
     def put(self, kind, key, data):
         text(kind, 64)

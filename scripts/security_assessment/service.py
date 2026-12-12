@@ -53,7 +53,7 @@ class Assessment:
         self.catalog = load_catalog(self.package)
         paths = ["scripts/m2_assess.py", "scripts/security_runtime/common.py", "scripts/security_runtime/store.py",
                  "scripts/security_runtime/controller.py", "scripts/security_runtime/private.py",
-                 "config/assessment-controls.json", "config/modules.json"] + ["scripts/security_assessment/" + name + ".py" for name in ("contracts", "discovery", "redaction", "service")]
+                 "config/assessment-controls.json", "config/modules.json"] + ["scripts/security_assessment/" + name + ".py" for name in ("contracts", "dependencies", "discovery", "redaction", "service")]
         self.engine = digest({path: sha256(read_file(self.package, path)) for path in paths})
 
     def _case(self, tx, key):
@@ -62,6 +62,7 @@ class Assessment:
         require(case is not None, "assessment is unavailable")
         require(case["catalog_sha256"] == digest(self.catalog), "control catalog changed; create a new assessment")
         require(case["engine_sha256"] == self.engine, "assessment engine changed; create a new assessment")
+        require(case["scope_sha256"] == digest(case["scope"]), "assessment scope identity differs")
         return case
 
     def _capture(self, specification):
@@ -116,6 +117,7 @@ class Assessment:
                 return {"status": "exists"}
         capture, discovery = self._capture(spec["source"])
         case = {"schema_version": 1, "id": spec["id"], "scope": spec, "scope_sha256": digest(spec),
+                "initial_scope_sha256": digest(spec), "scope_history": [],
                 "catalog_sha256": digest(self.catalog), "engine_sha256": self.engine, "source": capture, "discovery": discovery,
                 "controls": self._controls(spec), "evidence": {}, "findings": {}, "chains": [],
                 "created_at": self.clock()}
@@ -320,6 +322,11 @@ class Assessment:
             require(case == previous, "assessment changed during refresh")
             case["scope"]["deployments"] = value["deployments"]
             case["scope"]["model"] = value["model"]
+            current = digest(case["scope"])
+            if current != case["scope_sha256"]:
+                require(len(case["scope_history"]) < 256, "scope revision limit reached; create a new assessment")
+                case["scope_history"].append({"previous": case["scope_sha256"], "current": current, "at": self.clock()})
+                case["scope_sha256"] = current
             case["source"], case["discovery"] = capture, discovery
             file_cache = {}
             for item in case["evidence"].values():
@@ -502,6 +509,7 @@ class Assessment:
                     "generated_at": self.clock(), "security_verdict": "not_established", "catalog_version": self.catalog["catalog_version"],
                     "engine_sha256": self.engine, "component_freshness_verified": False,
                     "scope": {"mode": "combined" if source and case["scope"]["deployments"] else "source_only" if source else "url_only",
+                              "revision_number": len(case["scope_history"]) + 1,
                               "selected_files": len(source["manifest"]) if source else 0,
                               "source_snapshot": digest(source["manifest"]) if source else None,
                               "source_revision": source["declared_revision"] if source else None,

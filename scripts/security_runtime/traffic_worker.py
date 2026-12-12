@@ -10,6 +10,7 @@ import socket
 import ssl
 import sys
 import threading
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from security_runtime.common import canonical, fields, integer, parse, require, sha256
@@ -52,7 +53,10 @@ def collect(value):
         if body: headers['Content-Type'] = 'application/json'
         if value['credential'] is not None: headers[value['credential']['header']] = value['credential']['value']
         connection.request(value['method'], path, body=body or None, headers=headers)
+        # Exclude scheduling, DNS, handshakes, upload and body processing.
+        sent_ns = time.monotonic_ns()
         response = connection.getresponse()
+        headers_ns = time.monotonic_ns()
         pairs = response.getheaders()
         require(sum(len(k)+len(v) for k,v in pairs) <= 32768, 'response headers exceed limit')
         lengths = response.headers.get_all('Content-Length', [])
@@ -63,7 +67,8 @@ def collect(value):
         require(len(raw) <= value['limit'] and (not lengths or value['method']=='HEAD' or len(raw)==int(lengths[0])), 'truncated or oversized response')
         require(len(response.headers.get_all('Location', [])) <= 1, 'ambiguous redirect')
         return {'schema_version':1,'status':response.status,'headers':pairs,'body':base64.b64encode(raw).decode(),
-                'body_bytes':len(raw),'body_sha256':sha256(raw),'address':selected}
+                'body_bytes':len(raw),'body_sha256':sha256(raw),'address':selected,
+                'sent_ns':sent_ns,'headers_ns':headers_ns}
     finally:
         if connection is not None: connection.close()
         sock.close()

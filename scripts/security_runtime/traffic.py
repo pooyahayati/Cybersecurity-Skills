@@ -100,11 +100,14 @@ class TrafficController(WebController):
         if os.name=='nt':
             for name in ('SYSTEMROOT','WINDIR','TEMP','TMP'):
                 if name in os.environ: env[name]=os.environ[name]
+        start = time.monotonic_ns()
         result = bounded_process([sys.executable,'-I','-B',str(Path(__file__).with_name('traffic_worker.py'))],env,
             payload['timeout'],CAPTURE_OUTPUT_LIMIT,guard=guard,input_data=canonical(payload),max_input_bytes=110000,kill_with_parent=True)
         require(result['exit_code']==0,'traffic observation unavailable; do not retry uncertain writes')
         output = parse(result['content'],CAPTURE_OUTPUT_LIMIT)
-        fields(output,{'schema_version','status','headers','body','body_bytes','body_sha256','address'})
+        fields(output,{'schema_version','status','headers','body','body_bytes','body_sha256','address','sent_ns','headers_ns'})
+        integer(output['sent_ns'],start,time.monotonic_ns())
+        integer(output['headers_ns'],output['sent_ns'],time.monotonic_ns())
         require(output['schema_version']==1,'unsupported traffic output')
         raw=base64.b64decode(output['body'],validate=True)
         require(len(raw)==output['body_bytes']<=payload['limit'] and sha256(raw)==output['body_sha256'],'capture integrity failed')

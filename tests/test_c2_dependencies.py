@@ -78,6 +78,28 @@ class DependenciesTests(unittest.TestCase):
         with self.assertRaises(Blocked):normalize({'SchemaVersion':2,'Results':[]},inventory(canonical(self.lock)),'fixture',self.metadata)
         with self.assertRaises(Blocked):inventory(canonical({'lockfileVersion':1,'dependencies':{}}))
 
+    def test_real_name_and_nested_alias_survive_discovery_scan_and_sbom(self):
+        from security_assessment.discovery import discover
+        location='node_modules/parent/node_modules/alias'
+        for version in (2,3):
+            raw=canonical({'lockfileVersion':version,'packages':{location:{'name':'@org/real','version':'1.2.3'}}})
+            selected=inventory(raw)
+            self.assertEqual(discover({'package-lock.json':raw})['facts'][0]['name'],'@org/real')
+            self.assertEqual(selected['components'][0]['name'],'@org/real')
+            self.assertEqual(selected['components'][0]['location'],location)
+            row={'Type':'npm','Target':'package-lock.json','Packages':[{'Name':'alias','Version':'1.2.3'}]}
+            with self.assertRaises(Blocked):normalize({'SchemaVersion':2,'Results':[row]},selected,'fixture',{})
+            row['Packages'][0]['Name']='@org/real'
+            row['Vulnerabilities']=[{'PkgName':'@org/real','InstalledVersion':'1.2.3','VulnerabilityID':'fixture','Severity':'HIGH'}]
+            result=normalize({'SchemaVersion':2,'Results':[row]},selected,'fixture',{})
+            self.assertEqual(result['sbom']['components'][0]['purl'],'pkg:npm/%40org/real@1.2.3')
+            self.assertEqual(result['findings'][0]['location'],location)
+            self.assertEqual(result['outcome'],'failed')
+        for invalid in (None,'','../bad','@bad','a/b',42):
+            raw=canonical({'lockfileVersion':3,'packages':{location:{'name':invalid,'version':'1.2.3'}}})
+            self.assertTrue(inventory(raw)['gaps'])
+            self.assertTrue(discover({'package-lock.json':raw})['gaps'])
+
     def test_strict_exact_semver_keeps_unsupported_versions_unverified(self):
         for version in ('01.2.3','1.2.3-.','1.2.3-alpha..one','1.2.3-01','1.2.3+','1.2.3+'+'x'*129):
             lock={'lockfileVersion':3,'packages':{'node_modules/owned':{'version':version}}}

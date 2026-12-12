@@ -216,9 +216,8 @@ class ResilienceReview(RuntimeReview):
         with self.store.transaction() as tx:
             case, ledger = self._case(tx, key), self._resilience(tx, key)
             report = {"schema_version": 1, "assessment": key, "generated_at": self.clock(), "security_verdict": "not_established", "loads": [], "artifacts": [], "incidents": []}
-            for name, record in tx.list("load-operation").items():
+            for name, record in tx.scoped_operations("load",key):
                 auth = tx.get("load-authority", record["authorization"])
-                if auth["assessment"] != key: continue
                 spec = auth["spec"]
                 route = spec["web"]["routes"][0]
                 deployment = next(d for d in case["scope"]["deployments"] if d["id"] == spec["web"]["deployment"])

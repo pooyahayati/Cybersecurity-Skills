@@ -60,21 +60,24 @@ def inventory(root):
     return result
 
 
-def validate_release_pair(old_manifest, new_manifest):
+def validate_release_pair(old_manifest, new_manifest, *, candidate_rehearsal=False):
     """Select a forward qualification; restoration is exercised separately."""
     old_channel = channel(old_manifest["version"])
     assert old_channel in {"release-candidate", "stable"}
-    assert channel(new_manifest["version"]) == "stable"
+    if candidate_rehearsal:
+        assert old_channel == "stable" and channel(new_manifest["version"]) == "release-candidate"
+    else:
+        assert channel(new_manifest["version"]) == "stable"
     assert old_manifest["source_revision"] != new_manifest["source_revision"]
     old_core = tuple(map(int, old_manifest["version"].split("-", 1)[0].split(".")))
-    new_core = tuple(map(int, new_manifest["version"].split(".")))
+    new_core = tuple(map(int, new_manifest["version"].split("-", 1)[0].split(".")))
     assert old_core < new_core or (old_channel == "release-candidate" and old_core == new_core)
 
 
-def run(baseline, baseline_digest, archive, archive_digest):
+def run(baseline, baseline_digest, archive, archive_digest, *, candidate_rehearsal=False):
     _, old_manifest, old_files = read_archive(baseline, baseline_digest)
     _, new_manifest, new_files = read_archive(archive, archive_digest)
-    validate_release_pair(old_manifest, new_manifest)
+    validate_release_pair(old_manifest, new_manifest, candidate_rehearsal=candidate_rehearsal)
     private = Path(tempfile.mkdtemp(prefix="cyber-release-lifecycle-")).resolve(strict=True)
     assert not private.is_relative_to(ROOT.resolve())
     print(json.dumps({"private_evidence": str(private)}), flush=True)
@@ -274,6 +277,7 @@ Manager(sys.argv[2],sys.argv[3]).change('update',sys.argv[4],sys.argv[5],sys.arg
         private_probe(ROOT.resolve(), state)
         preserved()
         result = {"result": "passed", "platform": sys.platform,
+            "mode": "candidate-rehearsal" if candidate_rehearsal else "stable-qualification",
             "baseline_source": old_manifest["source_revision"], "baseline_version": old_manifest["version"],
             "baseline_archive_sha256": baseline_digest, "source_revision": new_manifest["source_revision"],
             "version": new_manifest["version"], "archive_sha256": archive_digest,
@@ -298,6 +302,8 @@ if __name__ == "__main__":
     parser.add_argument("--baseline-sha256", required=True)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--sha256", required=True)
+    parser.add_argument("--candidate-rehearsal", action="store_true",
+                        help="Exercise a newer release candidate without qualifying a stable release.")
     args = parser.parse_args()
     run(args.baseline_archive.resolve(strict=True), args.baseline_sha256,
-        args.archive.resolve(strict=True), args.sha256)
+        args.archive.resolve(strict=True), args.sha256, candidate_rehearsal=args.candidate_rehearsal)

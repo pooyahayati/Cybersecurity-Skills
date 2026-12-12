@@ -1,12 +1,23 @@
 # Bounded release contract and operator guide
 
-Version `1.1.0` retains the candidate series' bounded controls and
+Version `1.2.0` retains the bounded controls and
 opt-in [C2-C6 execution profiles](CHECKLIST-EXECUTION.md)
 alongside the offline [checklist planning profile](CHECKLIST-COVERAGE.md). Their measured
 support boundaries remain separate from each target's unverified item outcomes.
 It is not a general vulnerability detector, a certification, a guarantee against
 compromise or permission to test a system.
 Read [observed results](../STATUS.md) before selecting a capability.
+
+## Version 1.2.0 upgrade
+
+Use the reviewed 1.2.0 manager outside the installed directory. Retain the
+previous archive, manager and private state. Verify the installed digest before
+upgrading. Create a new assessment and obtain fresh review and execution
+authority. Older observations remain historical. Service recovery now requires
+an independent identity read before the protected resource read. Use the
+[current evidence contract](CHECKLIST-EXECUTION.md) and matching workers.
+The manager checks required file inventories and retains explicit restoration
+support for 1.0.0 and 1.1.0. The archive and management schemas remain at 1.
 
 ## Version 1.1.0 delivery
 
@@ -78,7 +89,7 @@ and `MAJOR.MINOR.PATCH`, where release major and candidate number start at one.
 Numbers use ASCII digits without leading zeroes. Prefixes, build metadata,
 arbitrary prerelease names and floating labels are unsupported. Archive and skill
 metadata must agree. These label rules apply to package metadata; the GitHub tag
-for version `1.1.0` is `v1.1.0`. Candidate/stable packages must include lifecycle/support
+for version `1.2.0` is `v1.2.0`. Candidate/stable packages must include lifecycle/support
 content. The skill header accepts only its documented plain-scalar fields and
 one `metadata` mapping with one author and version; duplicate keys, YAML aliases,
 tags, quoted/block scalars, invalid controls/separators, trailing colons and
@@ -87,8 +98,8 @@ preserve `maturity: bounded-qualification` and `operational: false`.
 The latter means general operational assessment qualification is not established;
 it does not deny the individually documented implemented controls.
 
-The archive manifest and managed installation format remain schema 1. This
-preparation changes no M1-M5 state schemas, command authority or assessment data.
+The archive manifest and managed installation format remain schema 1. Upgrading
+does not migrate assessment data or extend execution authority.
 Receipts stay outside the immutable install. Existing content-identity checks can
 invalidate prior assessment evidence after an upgrade: preserve historical state,
 create fresh required context and rerun affected checks. Do not rewrite history to

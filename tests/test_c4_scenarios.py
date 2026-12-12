@@ -6,8 +6,33 @@ import unittest
 from unittest.mock import patch
 
 from c26_support import ScenarioWorld,TABLES
-from security_assessment.scenarios import snapshot
+from security_assessment.scenarios import snapshot,case_evidence,peak_in_flight
 from security_runtime.common import Blocked,canonical,digest
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_only_exact_independent_disclosure_or_new_denied_change_counts(self):
+        state={'records':[{'id':1,'value':10}]}
+        changed={'records':[{'id':1,'value':20}]}
+        exposed={'status':200,'body_sha256':digest({'record':1})}
+        row={'kind':'prohibited','expected_state':state,'statuses':[[403]],'response_sha256':[[digest('denied')]],
+             'concurrent':False,'forbidden_response':exposed}
+        def result(status,body,before=state,after=state):
+            return case_evidence(row,[dict(status=status,body_sha256=body,sent_ns=1,headers_ns=2)],before,after,state)
+        for status,body in ((500,exposed['body_sha256']),(200,digest('login')),(403,digest('other'))):
+            self.assertFalse(result(status,body)['forbidden_response_observed'])
+        self.assertTrue(result(200,exposed['body_sha256'])['forbidden_response_observed'])
+        self.assertFalse(result(403,digest('denied'),changed,changed)['prohibited_change'])
+        self.assertTrue(result(403,digest('denied'),state,changed)['prohibited_change'])
+        row['expected_state']={'records':[{'id':True,'value':10}]}
+        self.assertFalse(result(403,digest('denied'))['state_pass'])
+
+    def test_boundary_touch_and_partial_overlap_are_not_full_overlap(self):
+        def peak(*windows):
+            return peak_in_flight([dict(sent_ns=a,headers_ns=b) for a,b in windows])
+        self.assertEqual(peak((1,2),(2,3)),1)
+        self.assertEqual(peak((1,4),(2,5),(4,6)),2)
+        self.assertEqual(peak((1,5),(2,5),(3,4)),3)
 
 
 class ScenarioTests(unittest.TestCase):
@@ -21,6 +46,10 @@ class ScenarioTests(unittest.TestCase):
                 candidate=self.world.run('candidate-'+str(index),'fixed',family,stamp)
                 self.assertEqual(original['outcome'],'failed',original)
                 self.assertEqual(candidate['outcome'],'satisfied',candidate)
+                if family=='idempotency-concurrency':
+                    row=self.world.world.state.get('scenario-operation',candidate['operation'])['cases'][0]
+                    self.assertTrue(row['concurrency_verified'])
+                    self.assertEqual(row['peak_in_flight'],2)
                 comparison=self.world.control.traffic.compare(original['operation'],candidate['operation'])
                 self.assertEqual(comparison['outcome'],'satisfied')
     def test_denial_response_cannot_hide_committed_writes(self):
@@ -62,6 +91,38 @@ class ScenarioTests(unittest.TestCase):
         for table,columns in (('disguised',['id']),('virtual_rows',['value']),('huge',['value'])):
             with self.subTest(table=table),self.assertRaises(Exception):
                 snapshot({'path':str(app.database),'tables':{table:columns}})
+
+    def test_unknown_column_even_on_empty_table_is_rejected(self):
+        app,_=self.world.add('missing-column','fixed')
+        for table,columns in [('events',['id','dtaa']),('uploads',['absent']),('events',['rowid'])]:
+            with self.subTest(table=table),self.assertRaises(Blocked):
+                snapshot({'path':str(app.database),'tables':{table:columns}})
+        self.assertEqual(snapshot({'path':str(app.database),'tables':{'events':['id','data']}}),
+                         {'events':[{'id':1,'data':'synthetic-first'}]})
+
+    def test_unrelated_server_error_cannot_qualify_as_reproduction(self):
+        old=self.world.run('unavailable','error-only','owner-tenant-field-operation')
+        new=self.world.run('patched','fixed','owner-tenant-field-operation')
+        self.assertEqual((old['outcome'],new['outcome']),('failed','satisfied'))
+        rows=self.world.world.state.get('scenario-operation',old['operation'])['cases']
+        self.assertTrue(all(row['state_pass'] for row in rows))
+        with self.assertRaises(Blocked):
+            self.world.control.traffic.compare(old['operation'],new['operation'])
+
+    def test_serialized_requests_do_not_prove_concurrency(self):
+        import threading
+        control=self.world.control.traffic
+        original=control._request
+        lock=threading.Lock()
+        def serial(payload,guard):
+            with lock:return original(payload,guard)
+        with patch.object(control,'_request',side_effect=serial):
+            result=self.world.run('serialized','serial','idempotency-concurrency')
+        row=self.world.world.state.get('scenario-operation',result['operation'])['cases'][0]
+        self.assertTrue(row['response_pass'] and row['state_pass'])
+        self.assertEqual(result['outcome'],'unverified')
+        self.assertEqual(row['peak_in_flight'],1)
+        self.assertFalse(row['concurrency_verified'])
 
     def test_historical_report_preserves_unfinished_and_uncertain_attempts(self):
         case,spec,bodies,credentials=self.world.prepare('unfinished','fixed','file-handling')

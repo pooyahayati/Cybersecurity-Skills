@@ -4,6 +4,19 @@ The agreed product is a standalone, modular security skill for novice developers
 This roadmap defines implementation order and exit conditions. It does not grant
 permission to scan a target, publish a release, or deploy changes.
 
+## Post-1.1.0 audit follow-up
+
+1. Bind security decisions to current reviews, demonstrated effects, measured
+   concurrency and observed recovery evidence.
+2. Keep dependency identities, refreshed scope and private reporting consistent
+   across large results and shared assessment storage.
+3. Check required package contents and compare the candidate with the previous
+   stable release using regression tests, independent behavior observations
+   and private installation, interrupted upgrade and restoration exercises.
+
+These changes form the 1.2.0 release scope. See [status](STATUS.md) for
+candidate evidence, hosted checks and published release observations.
+
 ## M0 — Development foundation
 
 **Scope:** independent entrypoint; English architecture and domain guidance;
@@ -225,7 +238,7 @@ The authorized stable `1.1.0` was then published after exact-package Windows/Lin
 installation and actual `1.0.0` upgrade/recovery checks, current native scans,
 independent security/interface acceptance and all five pre-merge and post-merge
 jobs passed. Anonymous public ZIP/checksum downloads match the approved artifact;
-current-head resolution selects the new release. Published `1.0.0` remains
+current-head resolution selected that release at publication. Published `1.0.0` remains
 immutable. [STATUS](STATUS.md) records exact identities, evidence and limits.
 Future capability work remains separately scoped; this release does not authorize
 customer scans, global installation or deployment.

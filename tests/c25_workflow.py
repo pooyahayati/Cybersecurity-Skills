@@ -20,6 +20,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from m4_support import ROOT,RuntimeWorld,Server
 from runtime_support import acceptance,source
 from security_assessment.checklist_runtime import ChecklistReview
+from security_assessment.checklist_report import offline_evidence
 from security_runtime.advisory import Advisory
 from security_runtime.common import Blocked,canonical,digest,parse,read_file,require,sha256
 from security_runtime.controller import selected_tree
@@ -114,7 +115,7 @@ def run(executable,archives,retain=False):
             require(actual==expected_success,'actual worker result differs for '+key)
             if actual:
                 result=control.offline(key,operation,stage);results.append(result)
-                return world.state.get('checklist-execution',operation)['report']
+                return offline_evidence(world.state,operation,world.state.get('checklist-execution',operation))
             try:control.offline(key,operation,stage)
             except Blocked:pass
             else:raise AssertionError('failed actual verifier imported successfully')

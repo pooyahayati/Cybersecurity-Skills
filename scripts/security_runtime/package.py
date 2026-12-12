@@ -26,6 +26,67 @@ MAX_TOTAL = 8 * 1024 * 1024
 MAX_ARCHIVE = 16 * 1024 * 1024
 MAX_FILES = 512
 
+# The candidate archive cannot choose its own minimum contents. Keep these
+# paths in the trusted verifier and compare them to the shipping tree in tests.
+_BASE_MEMBERS = {
+    "agents": (
+        "openai.yaml",),
+    "config": (
+        "assessment-controls.json", "cosign-source.json", "head-source.json", "modules.json",
+        "probe-source.json", "project.json", "security-checklist.json", "sources.json",
+        "trivy-db-source.json",),
+    "docs": (
+        "ARCHITECTURE.md", "CHECKLIST-COVERAGE.md", "CHECKLIST-EXECUTION.md", "CHECKLIST-ROADMAP.md",
+        "EVALUATION.md", "M1-CONTROL-PLANE.md", "M1-OPERATIONS.md", "M2-DISCOVERY-EVIDENCE.md",
+        "M2-OPERATIONS.md", "M3-OPERATIONS.md", "M3-SOURCE-REMEDIATION.md", "M4-OPERATIONS.md",
+        "M4-RUNTIME-SECURITY.md", "M5-OPERATIONS.md", "M5-RESILIENCE.md", "M6-QUALIFICATION.md",
+        "RELEASE-READINESS.md", "SOURCE_REVIEW.md",),
+    "references": (
+        "evidence.md", "freshness.md", "module-contract.md", "scope-and-safety.md",),
+    "references/modules": (
+        "ai-security.md", "application.md", "architecture.md", "business-logic.md",
+        "data-protection.md", "delivery.md", "deployed-web.md", "identity.md", "infrastructure.md",
+        "resilience.md", "supply-chain.md",),
+    "scripts": (
+        "c26_review.py", "c2_worker.py", "c3_zap_worker.py", "c5_worker.py", "m1_control.py",
+        "m1_probe.py", "m2_assess.py", "m3_review.py", "m3_worker.py", "m4_review.py",
+        "m4_worker.py", "m5_review.py", "m5_worker.py", "m6_package.py", "security_checklist.py",
+        "validate_project.py",),
+    "scripts/security_assessment": (
+        "__init__.py", "checklist.py", "checklist_report.py", "checklist_runtime.py", "contracts.py",
+        "dependencies.py", "discovery.py", "effective.py", "infrastructure.py", "provenance.py",
+        "redaction.py", "remediation.py", "resilience.py", "resilience_data.py", "runtime.py",
+        "scenarios.py", "service.py", "service_recovery.py", "source_rules.py",),
+    "scripts/security_runtime": (
+        "__init__.py", "advisory.py", "advisory_worker.py", "common.py", "controller.py",
+        "detection.py", "http_worker.py", "load.py", "load_scope.py", "load_worker.py", "package.py",
+        "package_diagnostics.py", "package_lifecycle.py", "package_version.py", "parent_guard.py",
+        "private.py", "process.py", "sandbox.py", "sources.py", "store.py", "traffic.py",
+        "traffic_worker.py", "web.py", "web_scope.py", "web_worker.py", "zap.py",),
+    "templates": (
+        "assessment-report.md", "assessment-scope.md", "qualification-record.md",),
+}
+_CLOUDFLARE_MEMBERS = frozenset({
+    "config/cloudflare-source.json", "docs/CLOUDFLARE-INTEGRATION.md",
+    "references/integrations/cloudflare-audit.md", "scripts/security_assessment/specialists.py",
+})
+
+
+def required_payload(version):
+    """Preserve historical package layouts for explicit recovery."""
+    kind = channel(version)
+    core = tuple(map(int, version.split("-", 1)[0].split(".")))
+    required = ROOT_FILES | {"agents/openai.yaml", "config/project.json", "config/head-source.json",
+                             "scripts/m1_control.py", "scripts/m2_assess.py", "scripts/m3_review.py",
+                             "scripts/m4_review.py", "scripts/m5_review.py"}
+    if kind == "development":
+        return required
+    if core == (1, 0, 0) and kind == "release-candidate":
+        return required | {"scripts/m6_package.py", "scripts/security_runtime/package_version.py",
+                           "scripts/security_runtime/package_diagnostics.py", "docs/RELEASE-READINESS.md"}
+    required = ROOT_FILES | {f"{folder}/{item}" for folder, items in _BASE_MEMBERS.items() for item in items}
+    return required | _CLOUDFLARE_MEMBERS if core >= (1, 1, 0) else required
+
 
 def hash_text(value):
     require(isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value), "invalid SHA-256")
@@ -65,22 +126,18 @@ def check_payload(files):
         require(not any(parent in names for parent in ("/".join(name.split("/")[:i])
                     for i in range(1, len(name.split("/"))))), "file/directory package collision")
     require(sum(map(len, files.values())) <= MAX_TOTAL, "package exceeds expanded limit")
-    require(ROOT_FILES <= files.keys() and {"agents/openai.yaml", "config/project.json",
-            "config/head-source.json", "scripts/m1_control.py", "scripts/m2_assess.py",
-            "scripts/m3_review.py", "scripts/m4_review.py", "scripts/m5_review.py"} <= files.keys(),
-            "package is missing required skill content")
+    require("config/project.json" in files, "package is missing project identity")
     project = parse(files["config/project.json"], MAX_FILE)
     require(isinstance(project, dict) and project.get("name") == NAME
             and type(project.get("schema_version")) is int and project["schema_version"] == 1
             and project.get("entrypoint") == "SKILL.md", "package has wrong skill identity")
     version = project.get("version")
     release_channel = channel(version)
+    require(all(files.get(name, b"").strip() for name in required_payload(version)),
+            "package is missing required skill content")
     if release_channel != "development":
         require(project.get("maturity") == "bounded-qualification" and project.get("operational") is False,
                 "release labels cannot declare general operational assessment readiness")
-        require({"scripts/m6_package.py", "scripts/security_runtime/package_version.py",
-                 "scripts/security_runtime/package_diagnostics.py", "docs/RELEASE-READINESS.md"} <= files.keys(),
-                "release package is missing lifecycle/support content")
     header = skill_header(files["SKILL.md"].decode("utf-8"))
     require(header["name"] == NAME and header["metadata"]["version"] == version,
             "package skill version/identity mismatch")

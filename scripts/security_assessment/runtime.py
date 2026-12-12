@@ -276,9 +276,8 @@ class RuntimeReview(SourceReview):
             case, ledger = self._case(tx, key), self._runtime(tx, key)
             report = {"schema_version": 1, "assessment": key, "generated_at": self.clock(), "scope_sha256": case["scope_sha256"],
                 "security_verdict": "not_established", "network": [], "scans": [], "containers": [], "comparisons": [], "releases": []}
-            for name, operation in tx.list("web-operation").items():
+            for name, operation in tx.scoped_operations("web",key):
                 auth = tx.get("web-authority", operation["authorization"])
-                if auth is None or auth["assessment"] != key: continue
                 valid = True
                 try: self.web.observation(case, name, tx)
                 except (ValueError, OSError, KeyError, TypeError): valid = False

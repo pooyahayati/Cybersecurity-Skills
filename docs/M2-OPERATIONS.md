@@ -97,6 +97,12 @@ links, traversal, case collisions and reparse points fail. The selected immutabl
 snapshot is private; original files stay unchanged. Source revision labels and
 deployed artifact labels are separate from the observed selected-file digest.
 
+`refresh` recomputes the current scope digest after a model or deployment
+change. Reports show the current revision number. The private assessment
+keeps the initial digest and up to 256 transitions. A refresh with no scope change
+does not consume a revision. Reusing an ID requires the current scope. Start
+a new assessment when the engine changes and preserve earlier records intact.
+
 Discovery reads structured `package.json`, `package-lock.json`, `composer.json`,
 `composer.lock` and `pyproject.toml`, plus a limited WordPress version assignment.
 It does not import source or run package-manager commands. Manifest constraints,
@@ -106,6 +112,10 @@ Aggregate fact limits do not imply absence of omitted dependencies. WordPress
 hints need both a selected version marker and a recognized package declaration;
 arbitrary README keywords cannot activate a module. AI SDK declarations establish
 planning relevance, not a deployed AI feature.
+
+For supported npm lockfiles an explicit package name identifies the package
+behind an installation alias. Keep the installation path as separate evidence.
+Discovery, advisory matching and the SBOM use the same identity rules.
 
 Module routes are `relevant`, `needs_confirmation`, `exclusion_needs_evidence` or
 `unknown`; every route remains `not_activated`. All partial control templates stay

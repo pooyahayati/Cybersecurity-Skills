@@ -93,6 +93,7 @@ class RecoveryTests(unittest.TestCase):
         self.world.bindings['source'].update(assessment='recovery',container='owned-original')
         self.credentials={'old':{'header':'Authorization','value':'Bearer recovery-old'},'new':{'header':'Authorization','value':'Bearer recovery-new'},
             'admin':{'header':'Authorization','value':'Bearer alice-session'}}
+        self.identity=self.request('old-identity','local','old',path='identity')
         self.prior=self.request('prior','local','old')
     def request(self,key,deployment,actor,body=None,path='state'):
         base=self.app.url if deployment=='local' else self.restored_url
@@ -108,6 +109,7 @@ class RecoveryTests(unittest.TestCase):
         spec={'id':'restore','application_binding':'source','oracle':{'path':str(self.app.database),'tables':{'events':['id','data']}},
             'watermark_table':'events','watermark_column':'id','max_loss_events':max_loss,'max_recovery_seconds':60,
             'service_expectation':{'body_sha256':digest({'events':[[1,'synthetic-first']]}),'denial_body_sha256':digest({'error':'denied'}),
+            'identity_operation':self.identity,'identity_body_sha256':digest({'principal':'recovery-reader'}),
             'allowed_credential':'new','compromised_credential':'old','compromised_prior_operation':self.prior,'deployment':'restored'}}
         self.control.service_recovery.capture(self.case,spec)
         with closing(sqlite3.connect(self.app.database)) as db,db:db.execute('INSERT INTO events VALUES (2,"committed-after-backup")')
@@ -153,6 +155,38 @@ class RecoveryTests(unittest.TestCase):
         self.credentials['old']['value']='Bearer never-valid'
         wrong=self.request('random-token','restored','old')
         with self.assertRaises(Blocked):self.control.service_recovery.finish(self.case,'restore',positive,wrong,'owned-proof','restored')
+    def test_different_identity_and_reused_resource_are_not_prior_identity(self):
+        for operation in (self.request('different','local','admin',path='identity'),self.prior):
+            self.identity=operation
+            with self.assertRaises(Blocked):self.capture()
+            self.assertIsNone(self.store.get('service-recovery','restore'))
+
+    def test_generic_success_is_not_proof_of_prior_protected_access(self):
+        prior=self.store.get('traffic-operation',self.prior)
+        import base64
+        from security_runtime.common import sha256
+        raw=b'generic sign in'
+        prior['result'].update(body_sha256=sha256(raw),body=base64.b64encode(raw).decode(),body_bytes=len(raw))
+        with self.store.transaction() as tx:tx.put('traffic-operation',self.prior,prior)
+        with self.assertRaises(Blocked):self.capture()
+        self.assertIsNone(self.store.get('service-recovery','restore'))
+        self.assertFalse(list(self.store.root.glob('service-backup-*')))
+
+    def test_ambiguous_or_rewritten_history_blocks_loss_measurement(self):
+        self.capture()
+        record=self.store.get('service-recovery','restore')
+        with closing(sqlite3.connect(self.app.database)) as db:
+            for rows in ([(1,'synthetic-first'),(1,'second')],[(1,'modified')],
+                         [(1,'synthetic-first'),(-1,'new')],[(1,'synthetic-first'),('two','new')]):
+                with db:
+                    db.execute('DROP TABLE events')
+                    db.execute('CREATE TABLE events(id,data)')
+                    db.executemany('INSERT INTO events VALUES (?,?)',rows)
+                with self.subTest(rows=rows),self.assertRaises(Blocked):
+                    self.control.service_recovery.restore(self.case,'restore')
+                self.assertEqual(self.store.get('service-recovery','restore'),record)
+                self.assertFalse(list(self.store.root.glob('service-restore-*')))
+
     def test_corrupted_backup_cannot_restore(self):
         self.capture();record=self.store.get('service-recovery','restore')
         (self.store.root/record['backup']).write_bytes(b'corrupted')

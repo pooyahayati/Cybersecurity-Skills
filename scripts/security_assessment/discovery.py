@@ -6,6 +6,7 @@ import re
 import tomllib
 
 from security_runtime.common import Blocked, parse
+from .dependencies import npm_name
 
 
 LANGUAGES = {".py": "Python", ".php": "PHP", ".js": "JavaScript", ".jsx": "JavaScript", ".ts": "TypeScript", ".tsx": "TypeScript", ".go": "Go", ".rs": "Rust", ".java": "Java"}
@@ -61,8 +62,14 @@ def discover(contents):
                 group = data.get("packages", {})
                 if not isinstance(group, dict): raise ValueError("invalid lockfile")
                 for key, item in islice(group.items(), 4096):
-                    if isinstance(key, str) and "node_modules/" in key and isinstance(item, dict):
-                        lock_entries.append((key.rsplit("node_modules/", 1)[1], item.get("version"), key))
+                    if not key:
+                        continue
+                    real_name = npm_name(key,item) if isinstance(item,dict) else None
+                    if real_name is None:
+                        if not gaps or gaps[-1].get("path") != path:
+                            gaps.append({"path": path, "reason": "npm identity, link or location unresolved"})
+                        continue
+                    lock_entries.append((real_name, item.get("version"), key))
                 if len(group) > 4096:
                     truncated = True
                     gaps.append({"path": path, "reason": "package inventory exceeds discovery limit"})
