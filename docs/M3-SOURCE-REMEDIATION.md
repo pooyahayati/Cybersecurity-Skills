@@ -12,7 +12,7 @@ This development milestone does not qualify a whole application as secure.
 | `builtin-source` | M1-isolated Python AST inspection and JS/TS/PHP lexical inspection of every selected file | Six finite rule families; findings are leads needing validation |
 | `builtin-review` | Attributed source traces for architecture, application, identity, data, business, dependencies and secrets | Operator/agent reasoning, with exact source/context and current M1 component bindings |
 | `addy-hardening` | Optional source-review guidance from `addyosmani/agent-skills`, selected through M1 enrollment, review and current-run preflight | Only `skills/security-and-hardening/SKILL.md` and explicitly reviewed supporting resources; no upstream code/hooks executed |
-| `cloudflare-audit` | Optional current reviewed guidance packet and native source trace, bound to case/domain/run, resource and review hashes | Read-only guidance; no full upstream audit or automatic confirmation; unreleased main addition |
+| `cloudflare-audit` | Optional current reviewed guidance packet and native source trace, bound to case/domain/run, resource and review hashes | Read-only guidance available since 1.1.0. No full upstream audit or automatic confirmation. |
 | Python serialized-model probe | Explicitly authorized execution of `security_probe(request, state)` inside M1 isolation; host compares observed JSON against frozen expectations | Synthetic, finite response/state model; no database, installed-platform or deployed-environment verification |
 
 The upstream catalog remains disabled by default. The Addy adapter is implemented

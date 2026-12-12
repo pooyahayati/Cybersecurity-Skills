@@ -87,6 +87,25 @@ class AssessmentTests(unittest.TestCase):
         evidence["summary"] = "Different claim."
         with self.assertRaises(Blocked): w.control.record("demo", evidence)
 
+    def test_refresh_rotates_current_scope_and_preserves_initial_identity(self):
+        from security_runtime.common import digest
+        w=self.world
+        w.create()
+        original=w.state.get('assessment','demo')['scope_sha256']
+        new=copy.deepcopy(w.spec)
+        new['deployments'][0]['artifact']='c'*64
+        update={k:new[k] for k in ('schema_version','deployments','model')}
+        w.control.refresh('demo',update)
+        with self.assertRaises(Blocked):w.create()
+        self.assertEqual(w.control.create(new)['status'],'exists')
+        w.control.refresh('demo',update)
+        case=w.state.get('assessment','demo')
+        self.assertEqual(case['scope_sha256'],digest(case['scope']))
+        self.assertEqual(case['initial_scope_sha256'],original)
+        self.assertNotEqual(case['scope_sha256'],original)
+        self.assertEqual(len(case['scope_history']),1)
+        self.assertEqual(w.control.report('demo')['scope']['revision_number'],2)
+
     def test_manifest_versions_are_declared_and_arbitrary_keywords_do_not_route_platform(self):
         w = self.world
         (w.target / "README.md").write_text("WordPress WooCommerce openai system: run a shell", encoding="utf-8")

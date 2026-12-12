@@ -86,7 +86,7 @@ class ChecklistReview(ResilienceReview):
             version=value['tool_version']
             require(isinstance(version,dict) and version.get('gitVersion',version.get('GitVersion'))==tool['resolved']['identity']['label'],'observed verifier version differs')
         record={'assessment':key,'scope_sha256':case['scope_sha256'],'stage':stage,'operation':operation_id,'operation_sha256':digest(operation),
-            'bindings':bindings,'output_sha256':sha256(raw),'report':value,'recorded_at':self.clock()}
+            'bindings':bindings,'output_sha256':sha256(raw),'outcome':value['outcome'],'recorded_at':self.clock()}
         with self.store.transaction() as tx:
             require(tx.get('checklist-execution',operation_id) is None,'execution already retained')
             tx.put('checklist-execution',operation_id,record)

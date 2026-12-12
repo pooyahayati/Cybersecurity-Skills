@@ -100,11 +100,13 @@ def recovery(world):
     world.control.create(spec);case=world.control.case('recovery')
     world.control.bind_deployment('recovery',app.request('source-binding'))
     credentials={label:{'header':'Authorization','value':'Bearer '+token} for label,token in [('old','recovery-old'),('new','recovery-new'),('admin','alice-session')]}
+    identity=traffic(world,case,'old-identity','local',app.url+'identity','old',credentials=credentials)
     prior=traffic(world,case,'prior','local',app.url+'state','old',credentials=credentials)
     service=world.control.service_recovery
     service.capture(case,{'id':'restore','application_binding':'source-binding','oracle':{'path':str(app.database),'tables':{'events':['id','data']}},
         'watermark_table':'events','watermark_column':'id','max_loss_events':1,'max_recovery_seconds':120,
         'service_expectation':{'body_sha256':digest({'events':[[1,'synthetic-first']]}),'denial_body_sha256':digest({'error':'denied'}),
+            'identity_operation':identity,'identity_body_sha256':digest({'principal':'recovery-reader'}),
             'allowed_credential':'new','compromised_credential':'old','compromised_prior_operation':prior,'deployment':'restored'}})
     with closing(sqlite3.connect(app.database)) as db,db:db.execute('INSERT INTO events VALUES (2,"after-backup")')
     result=service.restore(case,'restore')

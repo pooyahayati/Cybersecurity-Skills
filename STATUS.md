@@ -1,13 +1,49 @@
 # Project status
 
-Updated: 2026-11-11
+Updated: 2026-12-13
 
-## Current stage: stable 1.1.0 published
+## Version 1.2.0 qualification
+
+The 1.2.0 source includes review-decision binding, stronger scenario and
+recovery evidence, consistent package and scope identities, private report
+retention and a version-aware distribution inventory. The recovery contract
+now requires a separate identity observation. Use new assessments and current
+workers with this version. Keep older state for historical reference.
+
+Local comparison used the 1.1.0 source and a rebuilt archive matching the
+published digest. The candidate was assembled from a private test snapshot.
+These are 1.2.0-rc.1 observations. Stable archive identities and hosted
+verification are recorded separately after publication.
+
+| Local check | Previous stable | Candidate |
+|---|---|---|
+| Linux unit suite | 293 passed | 310 passed |
+| Windows unit suite | 289 passed, 4 skipped | 306 passed, 4 skipped |
+| Focused regressions for eleven findings | 12 failed or errored | 12 passed |
+| Required file omissions across eight selected paths | 7 accepted | 8 rejected |
+| Independent agent decisions on five held-out synthetic requests | 5 correct | 5 correct |
+| Responses covering all expected evidence elements | 4 of 5 | 5 of 5 |
+
+The paired evaluation used separate managed installations and one observation
+per request and version. The host did not expose sampling settings. These
+results cannot establish a general accuracy improvement. The recovery inputs
+were adapted to each version's contract for the automated regressions.
+
+Private Windows and Linux rehearsals covered fresh installation, upgrade from
+1.1.0, interrupted upgrade recovery, baseline restoration and removal. A separate
+verification exercise rejected all 121 single-member omissions even with updated
+manifests. Both earlier stable packages verified against their recorded digests.
+Current Docker runtime acquisition and official advisory-feed resolution were
+unavailable on the local Windows network during the additional integration
+checks. No cached image or database was substituted. Local HTTP and SQLite tests
+used owned fixtures. The four skipped Windows symlink cases passed on Linux.
+
+## Published stable 1.1.0
 
 Stable [1.1.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.1.0) was published on 2026-11-11 with the optional Cloudflare
 source-guidance adapter and Windows file-capture resource fix. Both public assets
 were downloaded without account credentials and matched the approved private
-files byte-for-byte. Official current-head resolution selects this stable release.
+files byte-for-byte. Official current-head resolution selected this stable release at verification.
 The original `1.0.0` tag and both assets were rechecked and remain unchanged.
 
 | Published release | Verified identity or observation |

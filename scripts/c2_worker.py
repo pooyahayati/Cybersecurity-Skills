@@ -36,7 +36,9 @@ def scan():
 if __name__ == '__main__':
     try:
         require(len(sys.argv) == 1, 'invalid arguments')
-        print(json.dumps(scan(), allow_nan=False))
+        payload=json.dumps(scan(), allow_nan=False, ensure_ascii=False, separators=(',',':')).encode('utf-8')
+        require(len(payload)<=8*1024**2,'dependency report exceeds operation limit')
+        sys.stdout.buffer.write(payload)
     except Exception:
         print('{"status":"unavailable"}')
         raise SystemExit(1)

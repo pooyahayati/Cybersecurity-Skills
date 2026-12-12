@@ -3,11 +3,28 @@
 import re
 from urllib.parse import quote
 
-from security_runtime.common import digest, fields, parse, require, sha256, text
+from security_runtime.common import canonical, digest, parse, require, sha256, text
 
 NUMBER=r'(?:0|[1-9][0-9]*)'
 PRERELEASE=r'(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
 SEMVER=re.compile(NUMBER+r'\.'+NUMBER+r'\.'+NUMBER+r'(?:-'+PRERELEASE+r'(?:\.'+PRERELEASE+r')*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?')
+
+PACKAGE=r'(?:@[a-z0-9._-]+/)?[a-z0-9._-]+'
+LOCATION=re.compile(r'(?:node_modules/'+PACKAGE+r'/)*node_modules/('+PACKAGE+r')')
+
+
+def npm_name(location, item):
+    """Keep the installation path as evidence, never as an override of a declared name."""
+    match=LOCATION.fullmatch(location)
+    if not match or item.get("link"):
+        return None
+    name=item.get("name",match[1])
+    if not isinstance(name,str) or len(name)>214 or not re.fullmatch(PACKAGE,name):
+        return None
+    if any(part in (".","..") for part in name.split("/") + location.split("/")):
+        return None
+    return name
+
 
 def inventory(raw, path="package-lock.json"):
     lock = parse(raw, 4 * 1024**2)
@@ -17,12 +34,12 @@ def inventory(raw, path="package-lock.json"):
     for location, item in lock["packages"].items():
         if location == "": continue
         require(isinstance(item, dict), "invalid package entry")
-        if not re.fullmatch(r"(?:node_modules/(?:@[a-z0-9._-]+/)?[a-z0-9._-]+/)*node_modules/(?:@[a-z0-9._-]+/)?[a-z0-9._-]+", location):
-            gaps.append({"path": location, "reason": "unsupported workspace or package location"})
+        name = npm_name(location,item)
+        if name is None:
+            gaps.append({"path": location, "reason": "unresolved package identity, link or unsupported location"})
             continue
-        name = location.rsplit("node_modules/", 1)[-1]
         version = item.get("version")
-        if item.get("link") or not isinstance(version, str) or len(version)>128 or not SEMVER.fullmatch(version):
+        if not isinstance(version, str) or len(version)>128 or not SEMVER.fullmatch(version):
             gaps.append({"path": location, "reason": "unresolved, linked or unsupported exact version"})
             continue
         identity = {"lockfile": path, "location": location, "name": name, "version": version}
@@ -34,7 +51,11 @@ def inventory(raw, path="package-lock.json"):
 
 def normalize(report, selected, tool_version, metadata):
     require(report.get("SchemaVersion") == 2 and isinstance(report.get("Results"), list), "unsupported scanner output")
-    expected = {(c["name"], c["version"]) for c in selected["components"]}
+    by_identity = {}
+    for component in selected["components"]:
+        by_identity.setdefault((component["name"],component["version"]),[]).append(component)
+    expected = set(by_identity)
+    finding_bytes = 0
     observed, findings = set(), []
     require(len(report["Results"]) <= 16, "unexpected scan scope")
     for row in report["Results"]:
@@ -48,11 +69,13 @@ def normalize(report, selected, tool_version, metadata):
         for finding in row.get("Vulnerabilities") or []:
             pair = (finding.get("PkgName"), finding.get("InstalledVersion"))
             require(pair in expected, "vulnerability lacks an exact selected component")
-            for c in selected["components"]:
-                if (c["name"], c["version"]) != pair: continue
-                findings.append({"component_id": c["id"], "location": c["location"], "name": c["name"], "version": c["version"],
+            for c in by_identity[pair]:
+                row_finding={"component_id": c["id"], "location": c["location"], "name": c["name"], "version": c["version"],
                     "advisory": text(finding.get("VulnerabilityID"), 256), "severity": text(finding.get("Severity"), 32),
-                    "fixed_versions": str(finding.get("FixedVersion", ""))[:512]})
+                    "fixed_versions": str(finding.get("FixedVersion", ""))[:512]}
+                finding_bytes += len(canonical(row_finding)) + 1
+                require(finding_bytes<=8*1024**2, "expanded dependency findings exceed output limit")
+                findings.append(row_finding)
     require(observed == expected, "scanner did not account for every selected component")
     sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
         "metadata": {"properties": [{"name": "cybersecurity-skills:boundary", "value": selected["boundary"]},

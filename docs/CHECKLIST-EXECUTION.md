@@ -77,6 +77,12 @@ installed-path declarations and fixed-version information. SBOM completeness is
 limited to supported exact lockfile entries. Missing package inventory cannot
 become clean; a clean lookup does not prove a benign or shipped component.
 
+When an npm lock entry supplies the underlying package name, use it for the
+advisory and SBOM identity while retaining the installation path. Keep the
+original private worker output with its operation. The ledger binds a compact
+summary to that output so valid reports up to 8 MiB can be read without
+embedding them in a 4 MiB record. Missing or altered output blocks reconstruction.
+
 ## C3: admit traffic before collecting it
 
 Create an authority JSON with `schema_version: 1`, unique `id`, selected
@@ -162,6 +168,22 @@ independent `expected_state` and a concurrency flag. Legitimate, prohibited and
 related-variant cases are mandatory. Views, virtual/shadow tables, changed source,
 unrelated databases and excessive oracle output are rejected.
 
+Only ordinary stored columns qualify, even on empty tables. State comparisons
+preserve JSON types. A comparison needs a newly observed protected change on
+a denial case whose expected state is unchanged, or an exact predeclared
+forbidden response. For the latter, add `forbidden_response` with a 2xx
+`status` and independently expected protected `body_sha256` to a single-route
+4xx denial case. Use only a distinct body. A server error, a changed error
+message or a mismatch carried over from a previous step cannot by itself
+establish reproduction. The candidate must still satisfy every case.
+
+Concurrent groups require two to four routes within the authorized ceiling.
+The idempotency/concurrency family needs at least one such group. Workers on
+the same host record monotonic times after sending the request and when response
+headers have arrived. All group intervals must overlap strictly. A lower
+observed `peak_in_flight` stops the exercise as unverified, with no automatic
+retry. These client observations cannot prove simultaneous database transactions.
+
 ```sh
 python -I -B scripts/c26_review.py --state /private/control --docker /absolute/docker scenario-plan assessment /private/scenario.json
 python -I -B scripts/c26_review.py --state /private/control --docker /absolute/docker scenario-exercise assessment plan --credentials /private/control/credentials.json --body /private/control/bodies.json
@@ -216,7 +238,21 @@ platform; do not open an external listener or send a real notification implicitl
 `backup-capture` binds an actual application database, selected persisted tables,
 committed-event watermark, loss/time budgets and service expectations. A recently
 successful operation must prove the compromised credential previously accessed
-the selected resource. SQLite capture checks consistency and independently observed
+the selected resource. In `service_expectation`, include `identity_operation`
+and `identity_body_sha256` for a separate, successful GET identifying the prior
+principal on the same deployment with the same credential. Collect it before
+`compromised_prior_operation`, within five minutes of capture. Both observations
+must remain authorized through verification. The prior protected read and restored
+positive read must match the independent `body_sha256`. Identity, resource and
+`denial_body_sha256` must be distinct. Older plans lacking identity proof require
+a fresh rehearsal. Never treat a generic sign-in page as authenticated access.
+
+The selected event table must be append-only. Include the fields necessary to
+identify each event and verify its content. IDs must remain unique nonnegative
+integers and all captured selected rows must survive unchanged. Deletion, reuse,
+duplicates or invalid IDs block measurement before the restore copy is written.
+New distinct IDs count as lost events irrespective of ID gaps.
+SQLite capture checks consistency and independently observed
 state, preserving the original database. `backup-restore` makes a separate private
 copy and measures independently observed committed-event loss. The operator then
 explicitly launches an approved disposable service using that copy and applies
@@ -246,6 +282,9 @@ identities, times, case-level response/state results, tool leads, remediation an
 next verification steps, incomplete attempts, measured restore time/loss and gaps.
 It is historical evidence, not a renewal of currentness or an item pass. Unfinished
 operations remain visible; inspect target state before retrying uncertain writes.
+Report collection applies its 4,096-record limit per assessment and record
+type. It verifies ownership before counting records. Keep private state and
+its authenticated operation records together.
 
 The agent turns those facts into a short explanation: affected component or route,
 required actor/access, customer impact, evidence and counterevidence, proposed

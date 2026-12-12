@@ -34,6 +34,17 @@ def verify_hops(expected,logs,keys):
         'claim':'Authenticated event through the selected instrumented target/log/receiver transports; other receivers, retention and escalation actions are unverified.'}
 
 
+def committed_events(state, table, column):
+    """Only an append-only history with unambiguous event identities can measure loss."""
+    events={}
+    for row in state[table]:
+        marker=row[column]
+        require(type(marker) is int and marker>=0 and marker not in events,'invalid committed-event watermark')
+        events[marker]=canonical(row)
+    require(events,'empty committed-event history')
+    return events
+
+
 class ServiceRecovery:
     backup_probe=None
     def __init__(self,store,traffic,clock):self.store,self.traffic,self.clock=store,traffic,clock
@@ -116,10 +127,15 @@ class ServiceRecovery:
     def capture(self,case,spec):
         self.traffic.fresh_head()
         fields(spec,{'id','oracle','watermark_table','watermark_column','max_loss_events','max_recovery_seconds','service_expectation','application_binding'})
-        fields(spec['service_expectation'],{'body_sha256','denial_body_sha256','allowed_credential','compromised_credential','compromised_prior_operation','deployment'})
+        fields(spec['service_expectation'],{'body_sha256','denial_body_sha256','allowed_credential','compromised_credential',
+               'compromised_prior_operation','identity_operation','identity_body_sha256','deployment'})
         from security_runtime.web_scope import fingerprint
         fingerprint(spec['service_expectation']['body_sha256'])
         fingerprint(spec['service_expectation']['denial_body_sha256'])
+        expected=spec['service_expectation']
+        fingerprint(expected['identity_body_sha256'])
+        require(len({expected['identity_body_sha256'],expected['body_sha256'],expected['denial_body_sha256']})==3,
+                'identity, resource and denial must have distinct expected bodies')
         for name in ('allowed_credential','compromised_credential','deployment'):identifier(spec['service_expectation'][name])
         require(spec['service_expectation']['allowed_credential']!=spec['service_expectation']['compromised_credential'],'distinct credentials required')
         binding=self.traffic.binding(case,spec['application_binding'],refresh=True)
@@ -127,15 +143,22 @@ class ServiceRecovery:
                 and Path(binding['database_host_path']).resolve(strict=True)==Path(spec['oracle']['path']).resolve(strict=True),'backup source is not the actual selected application database')
         prior,prior_auth=self.traffic.observe(case,spec['service_expectation']['compromised_prior_operation'])
         prior_route=next(r for r in prior_auth['spec']['routes'] if r['id']==prior['route'])
+        identity,identity_auth=self.traffic.observe(case,expected['identity_operation'])
+        identity_route=next(r for r in identity_auth['spec']['routes'] if r['id']==identity['route'])
+        require(identity_auth['spec']['deployment']==binding['deployment'] and identity_route['method']=='GET'
+                and identity_route['url']!=prior_route['url'] and identity_route['credential']==expected['compromised_credential']
+                and identity['credential_binding']==prior['credential_binding'] and identity['result']['status']==200
+                and identity['result']['body_sha256']==expected['identity_body_sha256']
+                and self.clock()-300<=identity['finished_at']<=prior['started_at'],'recent authenticated identity required before protected read')
         require(prior_auth['spec']['deployment']==binding['deployment'] and prior_route['method']=='GET'
                 and prior_route['credential']==spec['service_expectation']['compromised_credential'] and prior['result']['status']==200
+                and prior['result']['body_sha256']==expected['body_sha256']
                 and self.clock()-300<=prior['finished_at']<=self.clock(),'prior successful compromised-credential access required')
         identifier(spec['id']);integer(spec['max_loss_events'],0,1000);integer(spec['max_recovery_seconds'],1,3600)
         before=snapshot(spec['oracle'])
         table,column=spec['watermark_table'],spec['watermark_column']
         require(table in before and column in spec['oracle']['tables'][table],'independent committed-event watermark required')
-        marks=[r[column] for r in before[table]]
-        require(marks and all(type(v) is int and v>=0 for v in marks) and len(set(marks))==len(marks),'invalid committed-event watermark')
+        marks=committed_events(before,table,column)
         path=self.store.root/('service-backup-'+secrets.token_hex(16)+'.sqlite3')
         source=Path(spec['oracle']['path']).resolve(strict=True)
         started=self.clock()
@@ -152,11 +175,11 @@ class ServiceRecovery:
         finally:original.close();target.close()
         raw=read_file(self.store.root,path.name,64*1024**2)
         backup_oracle={**spec['oracle'],'path':str(path)}
-        require(snapshot(backup_oracle)==before,'database changed during independent capture')
+        require(canonical(snapshot(backup_oracle))==canonical(before),'database changed during independent capture')
         require(self.traffic.binding(case,spec['application_binding'])==binding,'application changed during capture')
         record={'assessment':case['scope']['id'],'scope_sha256':case['scope_sha256'],'spec':spec,'backup':path.name,'backup_sha256':sha256(raw),
                 'snapshot':before,'capture_started_at':started,'captured_at':self.clock(),'watermark':max(marks),'status':'captured',
-                'application_binding_sha256':digest(binding),'compromised_prior_sha256':digest(prior),
+                'application_binding_sha256':digest(binding),'compromised_prior_sha256':digest(prior),'identity_sha256':digest(identity),
                 'compromised_credential_binding':prior['credential_binding'],'prior_resource_path':__import__('urllib.parse',fromlist=['urlsplit']).urlsplit(prior_route['url']).path}
         with self.store.transaction() as tx:
             require(tx.get('service-recovery',spec['id']) is None,'recovery identity cannot be reused')
@@ -170,17 +193,19 @@ class ServiceRecovery:
         require(digest(self.traffic.binding(case,record['spec']['application_binding'],refresh=True))==record['application_binding_sha256'],'backup application identity changed before loss measurement')
         current=snapshot(record['spec']['oracle'])
         table,column=record['spec']['watermark_table'],record['spec']['watermark_column']
-        original_ids={r[column] for r in current[table]};backup_ids={r[column] for r in record['snapshot'][table]}
-        require(backup_ids<=original_ids,'committed-event history differs; loss cannot be measured')
+        events=committed_events(current,table,column)
+        captured=committed_events(record['snapshot'],table,column)
+        require(all(events.get(key)==value for key,value in captured.items()),
+                'committed-event history differs; loss cannot be measured')
         raw=read_file(self.store.root,record['backup'],64*1024**2)
         require(sha256(raw)==record['backup_sha256'],'backup bytes changed')
         started=self.clock()
         destination=self.store.root/('service-restore-'+secrets.token_hex(16)+'.sqlite3')
         with destination.open('xb') as output:output.write(raw)
         restored_oracle={**record['spec']['oracle'],'path':str(destination)}
-        require(snapshot(restored_oracle)==record['snapshot'],'restored data differs')
+        require(canonical(snapshot(restored_oracle))==canonical(record['snapshot']),'restored data differs')
         record.update(status='restored-awaiting-service',restore_started_at=started,restored=destination.name,
-                      committed_before_restore=sorted(original_ids),lost_committed_events=sorted(original_ids-backup_ids))
+                      committed_before_restore=sorted(events),lost_committed_events=sorted(events.keys()-captured.keys()))
         with self.store.transaction() as tx:tx.put('service-recovery',key,record)
         return {'id':key,'status':record['status'],'restored_path':str(destination),'security_verdict':'not_established'}
 
@@ -190,6 +215,8 @@ class ServiceRecovery:
         require(record and record['status']=='restored-awaiting-service' and record['scope_sha256']==case['scope_sha256'],'recovery service check unavailable')
         prior,_=self.traffic.observe(case,record['spec']['service_expectation']['compromised_prior_operation'])
         require(digest(prior)==record['compromised_prior_sha256'],'prior valid credential evidence changed')
+        identity,_=self.traffic.observe(case,record['spec']['service_expectation']['identity_operation'])
+        require(digest(identity)==record['identity_sha256'],'prior identity evidence changed')
         allowed,allow_auth=self.traffic.observe(case,positive);denied,deny_auth=self.traffic.observe(case,compromised)
         require(positive!=compromised and allowed['credential_binding']!=denied['credential_binding'],'distinct legitimate and compromised credentials required')
         allow_route=next(r for r in allow_auth['spec']['routes'] if r['id']==allowed['route'])
@@ -215,7 +242,7 @@ class ServiceRecovery:
         elapsed=self.clock()-record['restore_started_at']
         checks={'usable_service':allowed['result']['status']==200 and allowed['result']['body_sha256']==expected['body_sha256'],
                 'compromised_access_revoked':denied['result']['status'] in {401,403} and denied['result']['body_sha256']==expected['denial_body_sha256'] and denied['result']['body_sha256']!=allowed['result']['body_sha256'],
-                'restored_state':current==record['snapshot'],'backup_isolated':proof['read_succeeded'] is False,
+                'restored_state':canonical(current)==canonical(record['snapshot']),'backup_isolated':proof['read_succeeded'] is False,
                 'loss_within_budget':len(record['lost_committed_events'])<=record['spec']['max_loss_events'],
                 'recovery_within_budget':0<=elapsed<=record['spec']['max_recovery_seconds']}
         record.update(status='completed',outcome='satisfied' if all(checks.values()) else 'failed',checks=checks,

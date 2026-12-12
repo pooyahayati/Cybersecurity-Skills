@@ -4,7 +4,7 @@ description: Review source, identity, customer data, selected infrastructure and
 license: MIT
 metadata:
   author: Pooya Hayati
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # Cybersecurity Skills
@@ -33,6 +33,14 @@ Unsupported stacks, browsers, clouds, replicas and transports remain unverified.
 Explain concrete customer impact, correction and preservation/retest steps. Do not
 silently substitute a similar tool, stale data, invalid credential or a model's
 declared state for the required actual observations.
+
+Recheck the original review decisions throughout a run. A changed decision
+requires fresh preflight even if accepted again. Confirm a fix only when the
+original demonstrates the specific forbidden effect, the candidate prevents it
+and legitimate behavior survives. Distinguish serial retries from measured
+overlapping requests and check durable results independently. For service
+recovery, establish the prior identity and protected access, verify immutable
+event history and compare restored state and elapsed time to separate budgets.
 
 M6 provides bounded qualification records and exact-source package/lifecycle
 operations. Read [M6 qualification and packaging](docs/M6-QUALIFICATION.md) when

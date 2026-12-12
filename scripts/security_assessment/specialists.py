@@ -59,6 +59,7 @@ def binding(controller, tx, case, run_id):
     """Recheck local frozen-run authority and all resources inside the caller's transaction."""
     run = tx.get("run", run_id)
     require(run is not None and not run["cancelled"], "guidance run is unavailable")
+    controller.check_run_reviews(run, tx)
     auth = controller.authority(tx, run["authorization"])
     require(auth["run"] == run_id and auth["operation"] is None, "guidance run changed or is busy")
     require(case["source"] is not None and auth["spec"]["root"] == case["source"]["root"]

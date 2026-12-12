@@ -176,6 +176,17 @@ scope; recheck affected release-asset behavior rather than relabelling them.
 
 ## Actual baseline-to-stable lifecycle qualification
 
+The trusted verifier checks the required file inventory for the declared
+release family during assembly and verification. It rejects missing and blank
+required members even when the archive manifest agrees with the omission.
+The inventory preserves the earlier stable layout for explicit restoration.
+Review the verifier inventory whenever a distributed file is added or retired.
+
+For a private upgrade exercise from a stable archive to a higher release
+candidate, append `--candidate-rehearsal` to the lifecycle command below.
+The result records `candidate-rehearsal`. Stable qualification still requires
+an actual stable destination and an independently verified archive digest.
+
 `tests/release_lifecycle.py` accepts two actual, independently reviewed archive
 paths and digests: a previous release candidate or stable release, and the selected
 stable-labelled asset. The qualification pair must move forward in version and

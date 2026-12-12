@@ -134,6 +134,12 @@ python -I -B scripts/m1_control.py --state /private-parent/cyber-state review /p
 python -I -B scripts/m1_control.py --state /private-parent/cyber-state --docker /usr/bin/docker activate CANDIDATE_ID
 ```
 
+Every new review creates a new decision identity. Active runs pin those identities
+at preflight. Rejection or replacement of any selected review blocks the old run,
+including an identical later acceptance. Recheck and begin again after approval.
+Runs made before decision binding also require a new preflight. Existing spent
+budgets, blocked operations and historical evidence are retained.
+
 Repeat review/activation for each candidate. Activation rechecks the live source
 and exact bytes before the atomic pointer change. Failure cannot activate a
 candidate or make the retained previous version pass as current.

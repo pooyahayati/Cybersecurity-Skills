@@ -28,6 +28,47 @@ def versioned(files, version):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_inventory_covers_every_shipped_path_and_allows_previous_layout(self):
+        from security_runtime.package import check_payload, required_payload
+        files = payload()
+        version = check_payload(files)
+        self.assertEqual(required_payload(version), set(files))
+        for name in files:
+            with self.subTest(name=name):
+                omitted = files.copy()
+                del omitted[name]
+                for content in (omitted, {**files, name: b" \n"}):
+                    with self.assertRaises(Blocked):
+                        check_payload(content)
+        historical = versioned(files, "1.0.0")
+        for name in ("config/cloudflare-source.json", "docs/CLOUDFLARE-INTEGRATION.md",
+                     "references/integrations/cloudflare-audit.md", "scripts/security_assessment/specialists.py"):
+            del historical[name]
+        self.assertEqual(check_payload(historical), "1.0.0")
+
+    def test_rehearsal_requires_newer_candidate_and_stable_baseline(self):
+        from release_lifecycle import validate_release_pair
+        def check(before, after):
+            validate_release_pair({"version": before, "source_revision": "a" * 40},
+                                  {"version": after, "source_revision": "b" * 40}, candidate_rehearsal=True)
+        check("1.1.0", "1.2.0-rc.1")
+        for old, new in (("1.1.0", "1.1.0-rc.1"), ("1.1.0-rc.1", "1.2.0-rc.1"),
+                         ("1.1.0", "1.2.0"), ("1.2.0", "1.1.0-rc.1")):
+            with self.subTest(old=old, new=new), self.assertRaises(AssertionError):
+                check(old, new)
+
+    def test_current_package_refuses_missing_runtime_dependencies(self):
+        complete = payload()
+        for name in ("scripts/security_assessment/specialists.py", "scripts/c26_review.py",
+                     "scripts/security_checklist.py", "scripts/security_runtime/store.py",
+                     "config/cloudflare-source.json", "config/security-checklist.json",
+                     "references/integrations/cloudflare-audit.md", "scripts/m6_package.py"):
+            with self.subTest(name=name):
+                incomplete = complete.copy()
+                del incomplete[name]
+                with self.assertRaises(Blocked):
+                    assemble(incomplete, "a" * 40)
+
     def test_release_lifecycle_accepts_candidate_and_stable_forward_baselines(self):
         from release_lifecycle import validate_release_pair
         for before, after in [("1.0.0-rc.6", "1.0.0"), ("1.0.0", "1.1.0"),

@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
 from pathlib import Path
 import sqlite3
+import threading
 import time
 from urllib.request import build_opener,ProxyHandler,Request
 
@@ -41,6 +42,7 @@ def initialize(path):
 
 
 def serve(path,port,host):
+    duplicate_pair=threading.Barrier(2,timeout=2)
     class Handler(BaseHTTPRequestHandler):
         protocol_version='HTTP/1.1'
         def log_message(self,*args):pass
@@ -57,8 +59,12 @@ def serve(path,port,host):
             self.handle_request(value)
         def handle_request(self,value):
             if MODE=='deny-all':return self.reply(403,{'error':'denied'})
-            fixed=MODE=='fixed'
+            fixed=MODE in {'fixed','error-only','serial'}
             token=self.headers.get('Authorization','').removeprefix('Bearer ')
+            if (self.path=='/transactions/create' and MODE!='serial' and
+                    token=='alice-session' and value.get('amount')==10):
+                # Hold the first request before opening a transaction until both arrive.
+                duplicate_pair.wait()
             db=sqlite3.connect(path,timeout=3)
             db.execute('PRAGMA foreign_keys=ON');db.execute('PRAGMA trusted_schema=OFF')
             try:
@@ -70,6 +76,7 @@ def serve(path,port,host):
                 elif self.path=='/identity':
                     if actor:out={'account':actor,'tenant':db.execute('SELECT tenant FROM accounts WHERE id=?',(actor,)).fetchone()[0]}
                     elif token in {'owned-old-key','owned-new-key'}:out={'principal':'integration'}
+                    elif token=='recovery-old':out={'principal':'recovery-reader'}
                     else:status,out=403,{'error':'denied'}
                 elif self.path=='/state':
                     generation=db.execute('SELECT generation FROM settings').fetchone()[0]
@@ -103,6 +110,8 @@ def serve(path,port,host):
                         db.execute('UPDATE documents SET reads=reads+1 WHERE id=1')
                         out={'private':'owned-synthetic-record'}
                 elif self.path=='/documents/update':
+                    if MODE=='error-only' and value.get('id')==2:
+                        return self.reply(500,{'error':'unavailable'})
                     row=db.execute('SELECT owner,tenant FROM documents WHERE id=?',(value.get('id'),)).fetchone()
                     if fixed and (not row or row[0]!=actor or set(value)!={'id','value'}):status,out=403,{'error':'denied'}
                     else:db.execute('UPDATE documents SET value=? WHERE id=?',(value.get('value'),value.get('id')))

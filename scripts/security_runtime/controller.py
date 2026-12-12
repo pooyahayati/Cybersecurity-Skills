@@ -152,7 +152,7 @@ class Controller:
                     "failed checks cannot accept a candidate")
         with self.store.transaction() as tx:
             record = self.candidate(decision["candidate"], tx)
-            tx.put("review", decision["candidate"], {"decision": decision,
+            tx.put("review", decision["candidate"], {"decision": decision, "id": secrets.token_hex(16),
                 "record_sha256": digest(record), "reviewed_at": self.clock()})
         return {"candidate": decision["candidate"], "status": decision["decision"]}
 
@@ -295,14 +295,27 @@ class Controller:
         with self.store.transaction() as tx:
             auth = self.authority(tx, authorization)
             require(auth["run"] is None and auth["operation"] is None, "authorization changed during preflight")
+            reviews = {}
             for component, candidate in bindings.items():
                 require(tx.get("active", component) == candidate, "activation changed during preflight")
                 self.reviewed(candidate, self.candidate(candidate, tx), tx)
-            tx.put("run", run, {"authorization": authorization, "bindings": bindings,
+                reviews[component] = digest(tx.get("review", candidate))
+            tx.put("run", run, {"authorization": authorization, "bindings": bindings, "reviews": reviews,
                                 "cancelled": False, "started_at": self.clock()})
             auth["run"] = run
             tx.put("authorization", authorization, auth)
         return {"run": run, "status": "ready", "bindings": bindings}
+
+    def check_run_reviews(self, session, tx):
+        # A re-acceptance, even with identical text and timestamp, needs a new preflight.
+        reviews = session.get("reviews")
+        require(isinstance(reviews, dict) and reviews.keys() == session["bindings"].keys(),
+                "run lacks review bindings; begin a new run")
+        for component, candidate in session["bindings"].items():
+            record = tx.get("candidate", candidate)
+            require(record and record["component"] == component, "run candidate differs")
+            self.reviewed(candidate, record, tx)
+            require(digest(tx.get("review", candidate)) == reviews[component], "run review changed; repeat preflight")
 
     def guard(self, run, operation=None):
         with self.store.transaction() as tx:
@@ -311,8 +324,8 @@ class Controller:
             auth = self.authority(tx, session["authorization"])
             require(auth["run"] == run and (operation is None or auth["operation"] == operation),
                     "run or operation is no longer authorized")
+            self.check_run_reviews(session, tx)
             for component, candidate in session["bindings"].items():
-                require(not tx.get("revocation", component, False), "selected component was revoked")
                 if component != "runtime":
                     spec = self.source(component, tx)
                     if spec["kind"] == "data":
@@ -339,6 +352,7 @@ class Controller:
             auth = self.authority(tx, session["authorization"])
             require(not live["cancelled"] and auth["run"] == run and auth["operation"] is None,
                     "run changed or an operation is already active")
+            self.check_run_reviews(live, tx)
             limits = auth["spec"]["limits"]
             require(auth["calls_used"] < limits["calls"]
                     and auth["seconds_used"] + specification["timeout_seconds"] <= limits["seconds"],
@@ -370,6 +384,15 @@ class Controller:
             if cleaned:
                 with self.store.transaction() as tx:
                     evidence = tx.get("operation", operation)
+                    if failure is None:
+                        try:
+                            live = tx.get("run", run)
+                            current = self.authority(tx, session["authorization"])
+                            require(not live["cancelled"] and current["run"] == run and current["operation"] == operation,
+                                    "run no longer active at completion")
+                            self.check_run_reviews(live, tx)
+                        except Blocked as exc:
+                            failure, result = exc, None
                     evidence.update({"status": "completed" if failure is None else "blocked",
                                      "result": result, "finished_at": self.clock()})
                     tx.put("operation", operation, evidence)

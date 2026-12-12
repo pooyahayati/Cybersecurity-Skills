@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- Bind execution to the original accepted reviews. Require observed forbidden
+  effects for fix comparisons, measured HTTP overlap for concurrency and
+  verified ordinary SQLite columns for state checks.
+- Require a separate prior identity observation and the full protected response
+  in service recovery. Check append-only event identities and values before
+  measuring loss. Use the updated workers and create new assessments.
+- Resolve npm aliases consistently, retain scope revisions and reconstruct large
+  reports from authenticated private output. Count report records per assessment.
+- Verify the versioned distribution inventory and add a separate candidate
+  upgrade rehearsal. Preserve explicit recovery to earlier stable packages.
+
 ## 1.1.0 - 2026-11-11
 
 - Publish stable `1.1.0` containing optional Cloudflare guidance from source

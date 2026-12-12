@@ -177,6 +177,7 @@ class SourceReview(Assessment):
         with self.store.transaction() as tx:
             case = self._case(tx, key)
             self._current(case)
+            controller.check_run_reviews(run, tx)
             require(auth["spec"]["root"] == case["source"]["root"] and auth["manifest"] == case["source"]["manifest"], "review authority does not cover the selected source")
             require(value["actor"] in {a["id"] for a in case["scope"]["model"]["actors"]}, "review actor is outside scope")
             require(set(items(value["assets"], 64, 1)) <= {a["id"] for a in case["scope"]["model"]["assets"]}, "review assets are outside scope")

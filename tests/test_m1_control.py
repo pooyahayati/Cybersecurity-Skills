@@ -195,6 +195,35 @@ class ControlTests(unittest.TestCase):
         with self.assertRaises(Blocked):
             self.c.guard(run)
 
+    def test_rejected_review_never_resurrects_a_frozen_run(self):
+        self.f.ready()
+        run = self.f.begin()
+        candidate = self.s.get("active", "runtime")
+        # A second acceptance with identical fields and time is a different decision.
+        stamp = self.s.get("review", candidate)["reviewed_at"]
+        self.c.clock = lambda: stamp
+        self.c.review(dict(acceptance(candidate), decision="reject"))
+        with self.assertRaises(Blocked):
+            self.c.execute(run, "check")
+        self.c.review(acceptance(candidate))
+        with self.assertRaises(Blocked):
+            self.c.execute(run, "check")
+        self.assertEqual(self.f.docker.calls, [])
+        self.assertEqual(self.s.get("authorization", "audit")["calls_used"], 0)
+        next_run = self.c.begin("audit")["run"]
+        self.assertEqual(self.c.execute(next_run, "check")["result"]["exit_code"], 0)
+
+    def test_changed_review_during_execution_blocks_result_and_spends_budget(self):
+        self.f.ready()
+        run = self.f.begin()
+        candidate = self.s.get("active", "analyzer")
+        self.f.docker.callback = lambda: self.c.review(dict(acceptance(candidate), decision="reject"))
+        with self.assertRaises(Blocked):
+            self.c.execute(run, "check")
+        with self.s.transaction() as tx:
+            self.assertEqual([o["status"] for o in tx.list("operation").values()], ["blocked"])
+            self.assertEqual(tx.get("authorization", "audit")["calls_used"], 1)
+
     def test_concurrent_operation_cannot_double_spend(self):
         self.f.ready()
         run = self.f.begin()

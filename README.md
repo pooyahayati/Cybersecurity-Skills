@@ -5,9 +5,10 @@ websites and delivery environments, protect customer data, investigate weaknesse
 and propose fixes with concrete retests. It works with existing projects regardless
 of how they were built. No other head skill is required.
 
-**[Stable version 1.1.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.1.0)**
-includes optional Cloudflare source-review guidance. Use the named release package
-and follow the managed installation or upgrade steps below.
+**[Version 1.2.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0)**
+requires evidence of the original prohibited effect before confirming a fix.
+It checks request overlap, prior authenticated access and restored records.
+Use the named release package and follow the managed installation or upgrade steps below.
 The skill supports the bounded operations below. It does not certify that an
 application is secure or provide unrestricted penetration testing.
 
@@ -17,15 +18,15 @@ You need an AI coding assistant that supports `SKILL.md` and trusted Python 3.11
 for the helpers. Windows and Linux are tested. Git is used below to obtain the
 trusted management tool; no third-party Python packages are needed.
 
-1. Download **`cybersecurity-skills-1.1.0.zip`** and its **`.sha256`** file from
-   [the release](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.1.0).
+1. Download **`cybersecurity-skills-1.2.0.zip`** and its **`.sha256`** file from
+   [the release](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0).
    The automatically generated GitHub source archives are different files.
 2. Review the publisher and release notes. Obtain the management tool in a
    separate directory, outside the installation you will manage:
 
    ```sh
-   git clone --branch v1.1.0 --depth 1 https://github.com/pooyahayati/Cybersecurity-Skills.git trusted-cybersecurity-skills-1.1.0
-   cd trusted-cybersecurity-skills-1.1.0
+   git clone --branch v1.2.0 --depth 1 https://github.com/pooyahayati/Cybersecurity-Skills.git trusted-cybersecurity-skills-1.2.0
+   cd trusted-cybersecurity-skills-1.2.0
    ```
 
 3. Choose an **existing, host-supported skills directory**, such as a project's
@@ -34,8 +35,8 @@ trusted management tool; no third-party Python packages are needed.
    Use your own absolute paths below; Windows paths such as `C:/Users/you/...` work.
 
    ```sh
-   python -I -B scripts/m6_package.py inspect --archive /absolute/downloads/cybersecurity-skills-1.1.0.zip --sha256 REVIEWED_ARCHIVE_SHA256
-   python -I -B scripts/m6_package.py install --archive /absolute/downloads/cybersecurity-skills-1.1.0.zip --sha256 REVIEWED_ARCHIVE_SHA256 --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
+   python -I -B scripts/m6_package.py inspect --archive /absolute/downloads/cybersecurity-skills-1.2.0.zip --sha256 REVIEWED_ARCHIVE_SHA256
+   python -I -B scripts/m6_package.py install --archive /absolute/downloads/cybersecurity-skills-1.2.0.zip --sha256 REVIEWED_ARCHIVE_SHA256 --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
    python -I -B scripts/m6_package.py diagnose --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
    ```
 
@@ -66,7 +67,7 @@ second manager or overwrite the installed directory manually.
 
 ```sh
 python -I -B scripts/m6_package.py diagnose --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
-python -I -B scripts/m6_package.py update --archive /absolute/downloads/cybersecurity-skills-1.1.0.zip --sha256 REVIEWED_ARCHIVE_SHA256 --expected-installed-sha256 OBSERVED_INSTALLED_SHA256 --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
+python -I -B scripts/m6_package.py update --archive /absolute/downloads/cybersecurity-skills-1.2.0.zip --sha256 REVIEWED_ARCHIVE_SHA256 --expected-installed-sha256 OBSERVED_INSTALLED_SHA256 --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
 python -I -B scripts/m6_package.py diagnose --skills-root /absolute/project/.agents/skills --state /absolute/private/cybersecurity-package-manager
 ```
 
@@ -77,6 +78,11 @@ Reload the skill afterward and start new assessment IDs: old evidence remains
 historical, and currentness checks must pass again. See the
 [recovery guide](docs/M6-QUALIFICATION.md#owned-installation-lifecycle) if an update
 is interrupted.
+
+For service recovery, collect a separate identity observation before the
+protected read with the old credential. Use the current workers and start a
+new run after any review decision changes. See the [recovery evidence
+requirements](docs/CHECKLIST-EXECUTION.md#c6-actual-transport-and-restored-service).
 
 ## Start your first review
 
