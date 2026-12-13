@@ -14,8 +14,9 @@ permission to scan a target, publish a release, or deploy changes.
    stable release using regression tests, independent behavior observations
    and private installation, interrupted upgrade and restoration exercises.
 
-These changes form the 1.2.0 release scope. See [status](STATUS.md) for
-candidate evidence, hosted checks and published release observations.
+Delivered in [PR 19](https://github.com/pooyahayati/Cybersecurity-Skills/pull/19)
+and published as [1.2.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0).
+See [status](STATUS.md) for candidate evidence, hosted checks and verified downloads.
 
 ## M0 — Development foundation
 

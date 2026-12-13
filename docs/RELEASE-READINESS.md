@@ -33,7 +33,17 @@ security/interface reviews, native source/artifact secret/configuration scans an
 all five exact-revision pre/post-merge jobs passed. Host registration was checked
 as metadata discovery only. See [STATUS](../STATUS.md) for attribution and limits.
 
-## Published 1.1.0 identity
+## Published 1.2.0 identity
+
+- [Release and downloads](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0), published 2026-12-13 (Tehran).
+- Tag `v1.2.0` points to `8f241a2f3020eba9fd8ee54b7213523a19c5fb12`.
+- Asset `cybersecurity-skills-1.2.0.zip` has SHA-256
+  `a6d4fe5cdc1e50279a73c7450e0d4debc207d0eda4186edb63f58f7e0a2fc893`.
+- Anonymous downloads matched the approved ZIP and checksum. All 121 files
+  matched their manifest and source. The [release evidence](../STATUS.md#published-stable-120)
+  separates hosted checks from local installation and candidate observations.
+
+## Historical published 1.1.0 identity
 
 - [Release and downloads](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.1.0), published 2026-11-11.
 - Tag `v1.1.0`; frozen source `03db99364cab9c845a8a9aa01fc5f04469f0845a`.
@@ -200,19 +210,19 @@ pull request is not that release decision and never an application-security pass
 ## Stable-release checklist
 
 This checklist records acceptance gates for bounded stable releases.
-Published `1.0.0` and `1.1.0` observations are in [STATUS.md](../STATUS.md); each final delivery
+Published release observations are in [STATUS.md](../STATUS.md). Each final delivery
 must retain its actual asset and check identities. The checklist does not authorize
 publication or expand operational support.
 
 | Gate | Existing evidence | Acceptance for the selected delivery |
 |---|---|---|
-| SR1: Required failures and CI | PR17 released source passed all five pre-merge and post-merge jobs: 293 tests per matrix and seven installed Linux suites; earlier fixes and failures remain historical | Preserve original failures and exact attribution; every subsequent delivered revision must satisfy its relevant checks and exact-revision hosted workflow |
-| SR2: Release scope and novice behavior | Historical `1.0.0` blinded observations met 12/12 static and 3/3 critical criteria; the later Cloudflare comparison separately covered four static requests, as attributed in STATUS | Preserve original oracles, outputs, exact package attribution and usability review; re-evaluate changed instructions when relevant; parity does not establish improvement or universal accuracy |
-| SR3: Exact stable-labelled asset | Both canonical fields declare `1.1.0`; exact-source archive/inspection and version-channel handling are implemented | Build from the exact selected commit, inspect the complete archive, bind digest/source and verify reproducibility and affected version/package checks |
-| SR4: Installed lifecycle and host | Actual published `1.0.0` to final `1.1.0` lifecycle passed on Windows/Linux, including authenticated state, access, backup, recovery and restoration; hosted installed workflows remain separate | Bind the selected asset to installation, upgrade, protected-state preservation, restoration/uninstall and supported-host registration; retain unaffected evidence only when bytes/context justify it |
-| SR5: Current prerequisites and security | Official identities were refreshed for selected external tools; no upstream code/binary/ruleset is newly vendored | Resolve current selected tools/rules/data at preparation, review actual changes/licenses and scan final source and extracted stable bytes; no stale fallback or unexplained finding |
-| SR6: Independent final acceptance | Two independent final `1.1.0` asset reviews accepted; historical behavioral grading, original findings and evidence-collection correction remain retained | Bind final acceptance to the exact release tree, artifact, current evidence and limitations; helper, agent, host and scan evidence remain distinct |
-| SR7: Publication and public verification | Stable `v1.1.0` is public; anonymous ZIP/checksum downloads, all 121 payloads and API/tag identities match; `v1.0.0` remains unchanged | Repeat explicit authority and exact public-download verification for future releases; never replace a published asset silently; global installation remains separate |
+| SR1: Required failures and CI | All five jobs passed before and after PR19. Each of four platform jobs ran 310 tests. The installed Linux job passed seven suites. | Preserve original failures and exact attribution; every subsequent delivered revision must satisfy its relevant checks and exact-revision hosted workflow |
+| SR2: Release scope and novice behavior | The bounded candidate comparison covered five held-out synthetic requests per version. Historical blinded evaluations retain their original scope. | Preserve original oracles, outputs, exact package attribution and usability review; re-evaluate changed instructions when relevant; parity does not establish improvement or universal accuracy |
+| SR3: Exact stable-labelled asset | The `1.2.0` version fields, merged revision and final ZIP matched. All five post-merge jobs reproduced the same digest. | Build from the exact selected commit, inspect the complete archive, bind digest/source and verify reproducibility and affected version/package checks |
+| SR4: Installed lifecycle and host | The `1.1.0` to `1.2.0` lifecycle passed on Windows and Linux. The host recognized the installed metadata. | Bind the selected asset to installation, upgrade, protected-state preservation, restoration/uninstall and supported-host registration; retain unaffected evidence only when bytes/context justify it |
+| SR5: Current prerequisites and security | The hosted runner verified current runtime and advisory inputs. Local native Trivy scans reported no secrets or configuration findings in the release inputs. | Resolve current selected tools/rules/data at preparation, review actual changes/licenses and scan final source and extracted stable bytes; no stale fallback or unexplained finding |
+| SR6: Independent final acceptance | Two independent reviewers accepted the exact merged `1.2.0` package. The bounded behavior and host observations retain their limitations. | Bind final acceptance to the exact release tree, artifact, current evidence and limitations; helper, agent, host and scan evidence remain distinct |
+| SR7: Publication and public verification | Stable `v1.2.0` is public. Both anonymous asset downloads, 121 payload entries and the API and tag identities matched. | Repeat explicit authority and exact public-download verification for future releases; never replace a published asset silently; global installation remains separate |
 
 The gates require adequate relevant evidence, not a compulsory full rerun of every
 unchanged historic experiment. A new version label is not new behavioral evidence.
