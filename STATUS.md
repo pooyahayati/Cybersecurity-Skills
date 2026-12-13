@@ -2,7 +2,29 @@
 
 Updated: 2026-12-13
 
-## Version 1.2.0 qualification
+## Published stable 1.2.0
+
+[Version 1.2.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0)
+was published on 2026-12-13 (Tehran). At verification the official resolver
+selected `v1.2.0` as the latest stable release.
+
+| Published release | Verified identity or observation |
+|---|---|
+| Frozen source | [`8f241a2f3020eba9fd8ee54b7213523a19c5fb12`](https://github.com/pooyahayati/Cybersecurity-Skills/commit/8f241a2f3020eba9fd8ee54b7213523a19c5fb12) |
+| Assets | [Release ZIP](https://github.com/pooyahayati/Cybersecurity-Skills/releases/download/v1.2.0/cybersecurity-skills-1.2.0.zip) and [checksum](https://github.com/pooyahayati/Cybersecurity-Skills/releases/download/v1.2.0/cybersecurity-skills-1.2.0.zip.sha256) |
+| Archive SHA-256 | `a6d4fe5cdc1e50279a73c7450e0d4debc207d0eda4186edb63f58f7e0a2fc893` |
+| Delivery | Anonymous downloads matched the approved ZIP and sidecar byte-for-byte. The tag, repository identity, API digests, manifest and 121 payload files matched. |
+| Hosted checks | All five [pre-merge jobs](https://github.com/pooyahayati/Cybersecurity-Skills/actions/runs/49039887234) and [post-merge jobs](https://github.com/pooyahayati/Cybersecurity-Skills/actions/runs/49041556619) passed. Each Windows/Linux Python matrix job ran 310 tests. All five merged-source archives matched the approved digest. |
+| Installed profiles | Seven suites passed on hosted Linux, including current Docker acquisition, HTTP/SQLite scenarios, service recovery and dependency scanning with the current official advisory feed. |
+| Lifecycle | Fresh install, actual upgrade from 1.1.0, intentional interruption, recovery, explicit restoration and uninstall passed on Windows and Linux. Host catalog discovery verified enabled metadata. |
+| Security review | Two independent reviewers accepted the final artifact. Native Trivy secret and misconfiguration scans reported no findings on the final source and extracted package. Scanner coverage is limited to recognized inputs. |
+
+The hosted checks resolved both earlier Windows network gaps for release
+qualification. Each operator still needs current access for the selected
+workflow. This release does not establish connectivity on another network,
+autonomous routing, customer-system safety or production readiness.
+
+## Candidate comparison for 1.2.0
 
 The 1.2.0 source includes review-decision binding, stronger scenario and
 recovery evidence, consistent package and scope identities, private report
@@ -12,8 +34,7 @@ workers with this version. Keep older state for historical reference.
 
 Local comparison used the 1.1.0 source and a rebuilt archive matching the
 published digest. The candidate was assembled from a private test snapshot.
-These are 1.2.0-rc.1 observations. Stable archive identities and hosted
-verification are recorded separately after publication.
+These are 1.2.0-rc.1 observations. The published package is identified above.
 
 | Local check | Previous stable | Candidate |
 |---|---|---|

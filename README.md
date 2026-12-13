@@ -5,7 +5,7 @@ websites and delivery environments, protect customer data, investigate weaknesse
 and propose fixes with concrete retests. It works with existing projects regardless
 of how they were built. No other head skill is required.
 
-**[Version 1.2.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0)**
+**[Stable version 1.2.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0)**
 requires evidence of the original prohibited effect before confirming a fix.
 It checks request overlap, prior authenticated access and restored records.
 Use the named release package and follow the managed installation or upgrade steps below.

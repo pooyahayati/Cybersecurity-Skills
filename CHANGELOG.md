@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.2.0
+## 1.2.0 - 2026-12-13
+
+- Publish [1.2.0](https://github.com/pooyahayati/Cybersecurity-Skills/releases/tag/v1.2.0)
+  from the reviewed [merge](https://github.com/pooyahayati/Cybersecurity-Skills/commit/8f241a2f3020eba9fd8ee54b7213523a19c5fb12).
+  Anonymous ZIP and checksum downloads match the approved files.
 
 - Bind execution to the original accepted reviews. Require observed forbidden
   effects for fix comparisons, measured HTTP overlap for concurrency and
